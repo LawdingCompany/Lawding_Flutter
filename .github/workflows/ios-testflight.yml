@@ -1,0 +1,388 @@
+name: iOS TestFlight Build & Upload
+
+# 수동 실행(workflow_dispatch) 전용 — Actions 탭에서 [Run workflow] 로 실행합니다.
+# Mac 없이 GitHub 서버(macos-latest — 공개 저장소는 무료)에서 서명된 IPA를 만들어 TestFlight로 올립니다.
+#
+# 필요한 시크릿 (자세한 등록 방법은 docs/CI_CD_SETUP.md):
+#   GOOGLE_SERVICE_INFO_PLIST, ENV_FILE,
+#   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD,
+#   IOS_PROVISION_PROFILE_BASE64, (선택) IOS_PROVISION_PROFILE_WIDGET_BASE64,
+#   ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_ISSUER_ID
+#
+# 이 앱은 홈 위젯 확장(LawdingWidget)이 함께 들어 있어 배포 프로파일이 2개 필요합니다
+# (GGimiOwner.AnnualLeaveCalculator / GGimiOwner.AnnualLeaveCalculator.LawdingWidget).
+# IOS_PROVISION_PROFILE_BASE64 에 두 .mobileprovision 을 함께 zip 해서 넣거나,
+# 위젯용은 IOS_PROVISION_PROFILE_WIDGET_BASE64 에 따로 넣으면 됩니다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: '버전 이름 (예: 1.5.0). 비우면 pubspec.yaml 의 version 앞부분을 사용'
+        required: false
+        type: string
+      build_number:
+        description: '빌드 번호(정수). 비우면 pubspec.yaml 의 +뒤 숫자를 사용. TestFlight 에선 이전 빌드보다 커야 함'
+        required: false
+        type: string
+      upload_to_testflight:
+        description: '빌드 후 TestFlight(App Store Connect)로 업로드'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: lawding_flutter
+
+jobs:
+  build-ios:
+    name: iOS IPA (release) + TestFlight 업로드
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TEAM_ID: 85T5UV3AAF
+      RUNNER_BUNDLE_ID: GGimiOwner.AnnualLeaveCalculator
+      WIDGET_BUNDLE_ID: GGimiOwner.AnnualLeaveCalculator.LawdingWidget
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.41.x
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.x'
+          channel: stable
+          cache: true
+
+      - name: Flutter 버전 확인
+        run: flutter --version
+
+      - name: 빌드 버전 결정 (pubspec.yaml 또는 입력값)
+        env:
+          INPUT_BUILD_NAME: ${{ inputs.build_name }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          VERSION_LINE=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}')
+          PUB_NAME="${VERSION_LINE%%+*}"
+          PUB_NUMBER="${VERSION_LINE##*+}"
+          BUILD_NAME="${INPUT_BUILD_NAME:-$PUB_NAME}"
+          BUILD_NUMBER="${INPUT_BUILD_NUMBER:-$PUB_NUMBER}"
+          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::build_number 는 숫자여야 합니다 (받은 값: $BUILD_NUMBER)"
+            exit 1
+          fi
+          echo "BUILD_NAME=$BUILD_NAME" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "빌드 버전: ${BUILD_NAME}+${BUILD_NUMBER}"
+
+      # .env / GoogleService-Info.plist / App Store Connect API 키(.p8) 복원
+      # 텍스트 시크릿은 원문 그대로 붙여넣어도, base64로 넣어도 자동으로 구분합니다.
+      - name: .env · GoogleService-Info.plist · ASC API 키 복원
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib, sys
+
+          def decode_maybe_b64(value):
+              compact = ''.join(value.split())
+              try:
+                  data = base64.b64decode(compact, validate=True)
+                  if base64.b64encode(data).decode() == compact:
+                      return data, True
+              except Exception:
+                  pass
+              return value.encode(), False
+
+          def restore(name, dest, add_newline=False):
+              raw = os.environ.get(name, '')
+              if not raw.strip():
+                  sys.exit(f'::error::{name} 시크릿이 비어 있습니다. Settings → Secrets and variables → Actions 에 등록하세요.')
+              data, was_b64 = decode_maybe_b64(raw)
+              if add_newline and not data.endswith(b'\n'):
+                  data += b'\n'
+              path = pathlib.Path(dest).expanduser()
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(data)
+              print(f'복원: {dest} ← {name} ({len(data)} bytes, {"base64 디코딩" if was_b64 else "원문"})')
+
+          restore('ENV_FILE', '.env', add_newline=True)
+          restore('GOOGLE_SERVICE_INFO_PLIST', 'ios/Runner/GoogleService-Info.plist')
+
+          key_id = os.environ.get('ASC_API_KEY_ID', '').strip()
+          if not key_id:
+              sys.exit('::error::ASC_API_KEY_ID 시크릿이 비어 있습니다.')
+          key_path = pathlib.Path.home() / '.appstoreconnect' / 'private_keys' / f'AuthKey_{key_id}.p8'
+          restore('ASC_API_KEY_P8', str(key_path), add_newline=True)
+          os.chmod(key_path, 0o600)
+          PY
+          test -s .env
+          test -s ios/Runner/GoogleService-Info.plist
+
+      # 배포 인증서(.p12)를 임시 키체인에 넣고, 배포용 프로비저닝 프로파일을 설치합니다.
+      - name: 서명 인증서 · 프로비저닝 프로파일 설치
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          IOS_PROVISION_PROFILE_WIDGET_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_WIDGET_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          echo "KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD" >> "$GITHUB_ENV"
+
+          python3 - <<'PY'
+          import base64, os, pathlib, sys, zipfile
+
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+
+          def decode_b64(name):
+              raw = os.environ.get(name, '')
+              if not raw.strip():
+                  return None
+              compact = ''.join(raw.split())
+              try:
+                  return base64.b64decode(compact, validate=True)
+              except Exception:
+                  sys.exit(f'::error::{name} 은(는) base64 값이어야 합니다.')
+
+          # 1) 배포 인증서 (.p12)
+          cert = decode_b64('IOS_DIST_CERT_P12_BASE64')
+          if cert is None:
+              sys.exit('::error::IOS_DIST_CERT_P12_BASE64 시크릿이 비어 있습니다.')
+          (tmp / 'dist-cert.p12').write_bytes(cert)
+          print(f'dist-cert.p12 복원 ({len(cert)} bytes)')
+
+          # 2) 프로비저닝 프로파일 — zip 이면 안의 .mobileprovision 전부, 아니면 단일 파일
+          out_dir = tmp / 'profiles'
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          def unpack(name, suffix):
+              data = decode_b64(name)
+              if data is None:
+                  return False
+              src = tmp / f'{suffix}-secret.bin'
+              src.write_bytes(data)
+              if zipfile.is_zipfile(src):
+                  with zipfile.ZipFile(src) as zf:
+                      for info in zf.infolist():
+                          if info.filename.lower().endswith('.mobileprovision'):
+                              fname = os.path.basename(info.filename)
+                              (out_dir / fname).write_bytes(zf.read(info))
+                              print(f'{name}: 압축에서 꺼냄 → {fname}')
+              else:
+                  (out_dir / f'{suffix}.mobileprovision').write_bytes(data)
+                  print(f'{name}: 단일 .mobileprovision')
+              return True
+
+          found = unpack('IOS_PROVISION_PROFILE_BASE64', 'profile')
+          if not found:
+              sys.exit('::error::IOS_PROVISION_PROFILE_BASE64 시크릿이 비어 있습니다.')
+          if os.environ.get('IOS_PROVISION_PROFILE_WIDGET_BASE64', '').strip():
+              unpack('IOS_PROVISION_PROFILE_WIDGET_BASE64', 'widget-profile')
+
+          if not list(out_dir.glob('*.mobileprovision')):
+              sys.exit('::error::프로비저닝 프로파일 파일(.mobileprovision)을 찾지 못했습니다.')
+          PY
+
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR"
+          RUNNER_PROFILE_NAME=""
+          WIDGET_PROFILE_NAME=""
+          shopt -s nullglob
+          for f in "$RUNNER_TEMP"/profiles/*.mobileprovision; do
+            plist=$(security cms -D -i "$f" 2>/dev/null) || continue
+            uuid=$(printf '%s' "$plist" | plutil -extract UUID raw - 2>/dev/null || true)
+            name=$(printf '%s' "$plist" | plutil -extract Name raw - 2>/dev/null || true)
+            appid=$(printf '%s' "$plist" | plutil -extract Entitlements.application-identifier raw - 2>/dev/null || true)
+            bundle="${appid#*.}"
+            if [ -z "$uuid" ] || [ -z "$name" ]; then
+              echo "::error::프로파일에서 UUID/이름을 읽지 못했습니다: $(basename "$f")"
+              exit 1
+            fi
+            cp "$f" "$PROFILE_DIR/$uuid.mobileprovision"
+            echo "설치된 프로파일: name='$name' bundle='$bundle' uuid='$uuid'"
+            case "$bundle" in
+              "$RUNNER_BUNDLE_ID") RUNNER_PROFILE_NAME="$name" ;;
+              "$WIDGET_BUNDLE_ID") WIDGET_PROFILE_NAME="$name" ;;
+            esac
+          done
+          shopt -u nullglob
+
+          if [ -z "$RUNNER_PROFILE_NAME" ] || [ -z "$WIDGET_PROFILE_NAME" ]; then
+            echo "::error::배포용 프로파일이 부족합니다. 앱($RUNNER_BUNDLE_ID) 프로파일과 위젯($WIDGET_BUNDLE_ID) 프로파일이 모두 필요합니다."
+            echo "::error::IOS_PROVISION_PROFILE_BASE64 에 두 파일을 함께 zip 해서 넣거나, 위젯용은 IOS_PROVISION_PROFILE_WIDGET_BASE64 에 따로 등록하세요. (docs/CI_CD_SETUP.md)"
+            exit 1
+          fi
+          echo "RUNNER_PROFILE_NAME=$RUNNER_PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "WIDGET_PROFILE_NAME=$WIDGET_PROFILE_NAME" >> "$GITHUB_ENV"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security import "$RUNNER_TEMP/dist-cert.p12" -k build.keychain -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
+          security list-keychain -d user -s build.keychain
+          echo "코드 서명 가능한 인증서:"
+          security find-identity -v -p codesigning build.keychain || true
+
+      # Xcode 프로젝트는 자동 서명(CODE_SIGN_STYLE = Automatic)이라 CI 러너(Apple ID 로그인 없음)에서는 그대로 실패합니다.
+      # 러너의 복사본만 수동 서명(Manual)으로 바꿉니다 — 저장소에는 커밋되지 않습니다.
+      # · Runner 앱과 LawdingWidget 확장은 서로 다른 프로파일을 씁니다.
+      # · 위젯 확장 버전(MARKETING_VERSION/CURRENT_PROJECT_VERSION)을 앱과 같은 값으로 맞춥니다(앱스토어 검증 규칙).
+      - name: Xcode 프로젝트 서명 설정 패치 (러너에서만)
+        env:
+          RUNNER_PROFILE_NAME: ${{ env.RUNNER_PROFILE_NAME }}
+          WIDGET_PROFILE_NAME: ${{ env.WIDGET_PROFILE_NAME }}
+          BUILD_NAME: ${{ env.BUILD_NAME }}
+          BUILD_NUMBER: ${{ env.BUILD_NUMBER }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, sys
+
+          pbx = pathlib.Path('ios/Runner.xcodeproj/project.pbxproj')
+          text = pbx.read_text()
+
+          runner_bundle = 'GGimiOwner.AnnualLeaveCalculator'
+          widget_bundle = 'GGimiOwner.AnnualLeaveCalculator.LawdingWidget'
+          runner_profile = os.environ['RUNNER_PROFILE_NAME'].replace('"', '\\"')
+          widget_profile = os.environ['WIDGET_PROFILE_NAME'].replace('"', '\\"')
+          build_name = os.environ['BUILD_NAME']
+          build_number = os.environ['BUILD_NUMBER']
+
+          # 프로젝트 공통 iphoneos 서명 아이덴티티를 배포 인증서로 (자동 서명 기본값 'iPhone Developer' 제거)
+          text = text.replace('"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";',
+                              '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";')
+
+          block_re = re.compile(r'\t\t[0-9A-F]{24} /\* .*? \*/ = \{\n\t\t\tisa = XCBuildConfiguration;\n.*?\n\t\t\};', re.S)
+
+          def set_setting(block, key, line):
+              pattern = re.compile(r'^(\t+)' + re.escape(key) + r' = .*;$', re.M)
+              if pattern.search(block):
+                  return pattern.sub(lambda m: m.group(1) + line, block, count=1)
+              return block.replace('\t\t\tbuildSettings = {\n', '\t\t\tbuildSettings = {\n\t\t\t\t' + line + '\n', 1)
+
+          counts = {'runner': 0, 'widget': 0}
+
+          def patch(match):
+              block = match.group(0)
+              if f'PRODUCT_BUNDLE_IDENTIFIER = {widget_bundle};' in block:
+                  block = set_setting(block, 'CODE_SIGN_STYLE', 'CODE_SIGN_STYLE = Manual;')
+                  block = set_setting(block, 'CODE_SIGN_IDENTITY', 'CODE_SIGN_IDENTITY = "Apple Distribution";')
+                  block = set_setting(block, 'PROVISIONING_PROFILE_SPECIFIER', f'PROVISIONING_PROFILE_SPECIFIER = "{widget_profile}";')
+                  block = set_setting(block, 'MARKETING_VERSION', f'MARKETING_VERSION = {build_name};')
+                  block = set_setting(block, 'CURRENT_PROJECT_VERSION', f'CURRENT_PROJECT_VERSION = {build_number};')
+                  counts['widget'] += 1
+              elif f'PRODUCT_BUNDLE_IDENTIFIER = {runner_bundle};' in block:
+                  block = set_setting(block, 'CODE_SIGN_STYLE', 'CODE_SIGN_STYLE = Manual;')
+                  block = set_setting(block, 'CODE_SIGN_IDENTITY', 'CODE_SIGN_IDENTITY = "Apple Distribution";')
+                  block = set_setting(block, 'PROVISIONING_PROFILE_SPECIFIER', f'PROVISIONING_PROFILE_SPECIFIER = "{runner_profile}";')
+                  counts['runner'] += 1
+              return block
+
+          text = block_re.sub(patch, text)
+          pbx.write_text(text)
+          print(f"서명 패치 완료 — Runner 구성 {counts['runner']}개, Widget 구성 {counts['widget']}개")
+          if counts['runner'] == 0 or counts['widget'] == 0:
+              sys.exit('::error::Xcode 프로젝트에서 Runner/Widget 빌드 구성을 찾지 못했습니다.')
+          PY
+
+      # ExportOptions.plist — 수동 서명 + 두 번들 ID 각각의 프로파일 이름
+      - name: ExportOptions.plist 생성
+        env:
+          RUNNER_PROFILE_NAME: ${{ env.RUNNER_PROFILE_NAME }}
+          WIDGET_PROFILE_NAME: ${{ env.WIDGET_PROFILE_NAME }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          options = {
+              'method': 'app-store-connect',
+              'destination': 'export',
+              'signingStyle': 'manual',
+              'teamID': '85T5UV3AAF',
+              'uploadSymbols': True,
+              'stripSwiftSymbols': True,
+              'provisioningProfiles': {
+                  'GGimiOwner.AnnualLeaveCalculator': os.environ['RUNNER_PROFILE_NAME'],
+                  'GGimiOwner.AnnualLeaveCalculator.LawdingWidget': os.environ['WIDGET_PROFILE_NAME'],
+              },
+          }
+          out = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ExportOptions.plist'
+          with out.open('wb') as f:
+              plistlib.dump(options, f)
+          print('ExportOptions.plist 생성:', out)
+          PY
+
+      - name: 의존성 설치
+        run: flutter pub get
+
+      - name: IPA 빌드 (release)
+        run: |
+          flutter build ipa --release \
+            --build-name "$BUILD_NAME" \
+            --build-number "$BUILD_NUMBER" \
+            --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: IPA Artifact 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa-${{ env.BUILD_NAME }}+${{ env.BUILD_NUMBER }}
+          path: lawding_flutter/build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: TestFlight 업로드 (App Store Connect API 키)
+        if: ${{ inputs.upload_to_testflight }}
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          echo "업로드할 IPA: $IPA"
+          if xcrun altool --upload-app --type ios --file "$IPA" \
+              --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"; then
+            echo "altool 업로드 성공 — App Store Connect → TestFlight 에서 처리(Processing)를 기다리세요."
+          else
+            echo "::warning::altool 업로드 실패 — xcodebuild -exportArchive(destination=upload)로 다시 시도합니다."
+            python3 - <<'PY'
+          import os, pathlib, plistlib
+          src = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ExportOptions.plist'
+          with src.open('rb') as f:
+              options = plistlib.load(f)
+          options['destination'] = 'upload'
+          out = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ExportOptions-upload.plist'
+          with out.open('wb') as f:
+              plistlib.dump(options, f)
+          PY
+            xcodebuild -exportArchive \
+              -archivePath build/ios/archive/Runner.xcarchive \
+              -exportPath "$RUNNER_TEMP/upload" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-upload.plist" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_API_KEY_ID}.p8" \
+              -authenticationKeyID "$ASC_API_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          fi
+
+      - name: 결과 요약
+        if: always()
+        run: |
+          {
+            echo "### 🍎 iOS release 빌드"
+            echo "- 버전: \`${BUILD_NAME:-?}+${BUILD_NUMBER:-?}\`"
+            echo "- 상태: ${{ job.status }}"
+            echo "- TestFlight 업로드 요청: \`${{ inputs.upload_to_testflight }}\`"
+            echo "- IPA는 이 실행 화면 맨 아래 **Artifacts** 에서도 내려받을 수 있습니다."
+            echo "- 업로드 후 App Store Connect → 앱 → TestFlight 에서 처리 완료(보통 5~30분)를 확인하세요."
+          } >> "$GITHUB_STEP_SUMMARY"
