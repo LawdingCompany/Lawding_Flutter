@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/core/result.dart';
+import '../../../domain/entities/user_me.dart';
 import '../../../infrastructure/services/analytics_service.dart';
 import '../../../infrastructure/services/app_version_service.dart';
 import '../../../infrastructure/services/crashlytics_service.dart';
@@ -13,11 +14,11 @@ import '../../providers/providers.dart';
 import '../../widgets/force_update_dialog.dart';
 import '../../widgets/leave_usage_type_prompt.dart';
 import '../auth/login_screen.dart';
-import '../basic_info/basic_info_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../calendar/calendar_tutorial_screen.dart';
 import '../calculator/calculator_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../onboarding/onboarding_wizard.dart';
 import '../setting/setting_screen.dart';
 import '../shell/web_calendar_shell.dart';
 
@@ -273,7 +274,7 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
               setState(() => _isLoading = false);
             } else {
               setState(() => _isLoading = false);
-              _showBasicInfoScreen();
+              _showOnboarding(me: me);
             }
           },
           onFailure: (error) {
@@ -324,12 +325,13 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     }
   }
 
-  void _showBasicInfoScreen() {
+  /// 웹 `needsOnboarding` → 온보딩 7단계 위저드 (Phase 2 — 웹 OnboardingWizard 1:1)
+  void _showOnboarding({UserMe? me}) {
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder(
         opaque: true,
         pageBuilder: (context, animation, secondaryAnimation) =>
-            BasicInfoScreen(onCompleted: _onUserInfoCompleted),
+            OnboardingWizard(onCompleted: _onUserInfoCompleted, userMe: me),
         transitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
@@ -367,24 +369,38 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     );
   }
 
-  void _onLoginSuccess(bool onboardingCompleted) {
+  Future<void> _onLoginSuccess(bool onboardingCompleted) async {
     Navigator.of(context, rootNavigator: true).pop();
 
+    // 웹과 동일: 로그인 성공 뒤 `onboardingCompleted && policy` 면 캘린더, 없으면 온보딩
+    final hasToken = await ref.read(authRepositoryProvider).isLoggedIn();
+    if (!mounted) return;
+    if (hasToken) {
+      final result = await ref.read(getUserMeUseCaseProvider).execute();
+      if (!mounted) return;
+      switch (result) {
+        case Success(:final value):
+          final policy = value.leavePolicy;
+          if (policy != null) {
+            ref.read(dailyWorkMinutesProvider.notifier).state =
+                policy.dailyWorkMinutes;
+          }
+          if (value.needsOnboarding) {
+            _showOnboarding(me: value);
+          } else {
+            unawaited(checkLeaveUsageTypeMissing(ref));
+            ref.read(calendarAuthStateProvider.notifier).state = true;
+          }
+          return;
+        case Failure():
+          break;
+      }
+    }
     if (onboardingCompleted) {
-      _fetchUserMe();
+      unawaited(_fetchUserMe());
       ref.read(calendarAuthStateProvider.notifier).state = true;
     } else {
-      Navigator.of(context, rootNavigator: true).push(
-        PageRouteBuilder(
-          opaque: true,
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              BasicInfoScreen(onCompleted: _onUserInfoCompleted),
-          transitionDuration: const Duration(milliseconds: 300),
-          transitionsBuilder:
-              (context, animation, secondaryAnimation, child) =>
-                  FadeTransition(opacity: animation, child: child),
-        ),
-      );
+      _showOnboarding();
     }
   }
 

@@ -37,7 +37,8 @@ class LeavePolicyRequest {
   final int? fiscalYearBaseMonth; // 1-12, 회계연도기준일 때만 사용
   final String hireDate; // "YYYY-MM-DD"
   final Map<String, WorkTimeSlot> workPattern; // "MONDAY" → {start, end}
-  final Map<String, WorkTimeSlot> breakTimePattern; // "MONDAY" → {start, end}
+  /// 켜진 요일별 휴게시간 — 휴게시간을 쓰지 않으면 null(웹과 같은 `breakTimePattern: null`)
+  final Map<String, WorkTimeSlot>? breakTimePattern; // "MONDAY" → {start, end}
   final int? companySize;
 
   /// 일 단위 총 연차 — `initialAccruals` 로 나눠 저장할 때는 null
@@ -60,7 +61,7 @@ class LeavePolicyRequest {
     this.fiscalYearBaseMonth,
     required this.hireDate,
     required this.workPattern,
-    required this.breakTimePattern,
+    this.breakTimePattern,
     required this.companySize,
     required this.totalLeave,
     required this.usedLeave,
@@ -79,10 +80,12 @@ class LeavePolicyRequest {
         for (final e in workPattern.entries)
           e.key: {'start': e.value.start, 'end': e.value.end},
       },
-      'breakTimePattern': {
-        for (final e in breakTimePattern.entries)
-          e.key: {'start': e.value.start, 'end': e.value.end},
-      },
+      'breakTimePattern': breakTimePattern == null
+          ? null
+          : {
+              for (final e in breakTimePattern!.entries)
+                e.key: {'start': e.value.start, 'end': e.value.end},
+            },
       'companySize': companySize,
       'totalLeave': totalLeave,
       'usedLeave': usedLeave,
