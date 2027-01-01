@@ -52,6 +52,8 @@ class LeaveYearlyBalanceResponse {
         remainingLeaveMinutes: remainingLeaveMinutes,
         totalLeaveMinutes: totalLeaveMinutes,
         avgDailyWorkHours: avgDailyWorkHours,
+        startDate: startDate,
+        endDate: endDate,
         leaveSetupRequired: leaveSetupRequired,
       );
 }

@@ -77,6 +77,8 @@ class UserMeResponse {
         totalLeaveMinutes: (b['totalLeaveMinutes'] as num?)?.toInt() ?? 0,
         avgDailyWorkHours:
             (b['avgDailyWorkHours'] as num?)?.toDouble() ?? 8.0,
+        startDate: b['startDate'] as String? ?? '',
+        endDate: b['endDate'] as String? ?? '',
         leaveSetupRequired: b['leaveSetupRequired'] as bool? ?? false,
       );
     }

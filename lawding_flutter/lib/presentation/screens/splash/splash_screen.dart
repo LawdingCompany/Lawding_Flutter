@@ -11,11 +11,12 @@ import '../../../infrastructure/services/app_version_service.dart';
 import '../../../infrastructure/services/crashlytics_service.dart';
 import '../../core/design_system.dart';
 import '../../providers/providers.dart';
+import '../../providers/calendar_data_controller.dart';
 import '../../widgets/force_update_dialog.dart';
 import '../../widgets/leave_usage_type_prompt.dart';
 import '../auth/login_screen.dart';
-import '../calendar/calendar_screen.dart';
 import '../calendar/calendar_tutorial_screen.dart';
+import '../calendar_home/calendar_view.dart';
 import '../calculator/calculator_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../onboarding/onboarding_wizard.dart';
@@ -79,6 +80,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final result = await ref.read(getUserMeUseCaseProvider).execute();
     result.fold(
       onSuccess: (me) {
+        // 캘린더 공유 캐시에 내 정보(정책·잔액·미입력 플래그)를 바로 반영한다
+        ref.read(calendarDataProvider.notifier).applyMe(me);
         final policy = me.leavePolicy;
         if (policy != null) {
           ref.read(dailyWorkMinutesProvider.notifier).state =
@@ -162,11 +165,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             WebShellTab.calendar.tabIndex,
       ),
       settingsTab: const SettingScreen(),
-      onTabChanged: (tab) {
-        if (tab == WebShellTab.calendar) {
-          _calendarScreenKey.currentState?.refreshCalendar();
-        }
-      },
     );
   }
 
@@ -259,6 +257,8 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
 
         result.fold(
           onSuccess: (me) {
+            // 캘린더 공유 캐시에 내 정보(정책·잔액·미입력 플래그)를 바로 반영한다
+            ref.read(calendarDataProvider.notifier).applyMe(me);
             debugPrint('[Calendar] me 응답:');
             debugPrint('  id                  : ${me.user.id}');
             debugPrint('  nickname            : ${me.user.nickname}');
@@ -356,6 +356,7 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     final result = await ref.read(getUserMeUseCaseProvider).execute();
     result.fold(
       onSuccess: (me) {
+        ref.read(calendarDataProvider.notifier).applyMe(me);
         final policy = me.leavePolicy;
         if (policy != null) {
           ref.read(dailyWorkMinutesProvider.notifier).state =
@@ -380,6 +381,7 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
       if (!mounted) return;
       switch (result) {
         case Success(:final value):
+          ref.read(calendarDataProvider.notifier).applyMe(value);
           final policy = value.leavePolicy;
           if (policy != null) {
             ref.read(dailyWorkMinutesProvider.notifier).state =
@@ -404,10 +406,6 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     }
   }
 
-  void refreshCalendar() {
-    ref.read(leaveDataRefreshProvider.notifier).state++;
-  }
-
   void _onUserInfoCompleted() {
     Navigator.of(context, rootNavigator: true).pop();
     _fetchUserMe();
@@ -417,7 +415,17 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = ref.watch(calendarAuthStateProvider);
-    if (isLoggedIn) return const CalendarScreen();
+    if (isLoggedIn) {
+      return CalendarView(
+        onGoDashboard: () =>
+            ref.read(activeTabIndexProvider.notifier).state =
+                WebShellTab.dashboard.tabIndex,
+        // Phase 4 에서 연차일수 재설정 모달을 연결한다 — 지금은 대시보드 탭으로 이동
+        onOpenLeaveReset: () =>
+            ref.read(activeTabIndexProvider.notifier).state =
+                WebShellTab.dashboard.tabIndex,
+      );
+    }
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     return _buildLoginPrompt();
   }

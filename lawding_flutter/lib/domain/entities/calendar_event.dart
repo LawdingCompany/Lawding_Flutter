@@ -30,3 +30,16 @@ class CalendarEventEntity {
   EventColorCode get resolvedColor =>
       EventColorCode.resolve(color: color, isLeaveEvent: isLeaveEvent);
 }
+
+/// 일정 생성(POST /v1/calendar-events) 응답 — 서버가 저장한 id·제목·색
+class CalendarEventCreated {
+  final int id;
+  final String title;
+  final EventColorCode? color;
+
+  const CalendarEventCreated({
+    required this.id,
+    required this.title,
+    this.color,
+  });
+}

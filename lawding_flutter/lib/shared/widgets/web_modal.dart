@@ -16,6 +16,9 @@ import '../theme/web_tokens.dart';
 /// 화면에 띄우려면 [showWebModal] 을 쓴다.
 class WebModal extends StatefulWidget {
   final String? title;
+
+  /// 제목 자리에 텍스트 대신 그릴 위젯(예: 일정 수 + 개수 배지) — [title] 보다 우선한다
+  final Widget? titleWidget;
   final Widget? titleTrailing;
   final Widget child;
   final Widget? footer;
@@ -28,6 +31,7 @@ class WebModal extends StatefulWidget {
   const WebModal({
     super.key,
     this.title,
+    this.titleWidget,
     this.titleTrailing,
     required this.child,
     this.footer,
@@ -91,7 +95,8 @@ class _WebModalState extends State<WebModal> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.title != null) _buildHeader(),
+                if (widget.title != null || widget.titleWidget != null)
+                  _buildHeader(),
                 Flexible(
                   child: SingleChildScrollView(
                     controller: _scrollController,
@@ -117,12 +122,14 @@ class _WebModalState extends State<WebModal> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              widget.title ?? '',
-              style: WebTypography.modalTitle(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child:
+                widget.titleWidget ??
+                Text(
+                  widget.title ?? '',
+                  style: WebTypography.modalTitle(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
           ),
           if (widget.titleTrailing != null) widget.titleTrailing!,
           _ModalCloseButton(
@@ -184,12 +191,14 @@ class _ModalCloseButton extends StatelessWidget {
 ///
 /// [panelBuilder] 가 패널(예: [WebModal])을 돌려주고, 받은 `handleClose` 로 닫는다.
 /// [dismissible] 이 false 면 바깥 클릭·뒤로가기(Esc)로 닫히지 않는다.
+/// [canDismiss] 가 있으면 바깥 클릭·뒤로가기·Esc 로 닫기 전에 매번 확인한다(저장 중 잠금 등).
 Future<T?> showWebDialogFrame<T>({
   required BuildContext context,
   required String barrierLabel,
   required Widget Function(BuildContext dialogContext, VoidCallback handleClose)
   panelBuilder,
   bool dismissible = true,
+  bool Function()? canDismiss,
   T? dismissResult,
 }) {
   return showGeneralDialog<T>(
@@ -201,6 +210,7 @@ Future<T?> showWebDialogFrame<T>({
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       void handleClose() {
         if (!dismissible) return;
+        if (canDismiss != null && !canDismiss()) return;
         Navigator.of(dialogContext).pop(dismissResult);
       }
 
