@@ -18,6 +18,7 @@ enum CalculationType {
 /// Data Layer와 Domain Layer를 분리하는 추상화
 abstract interface class AnnualLeaveRepository {
   /// 연차 계산
+  /// [skipLog] 가 true 면 `X-Skip-Calculation-Log: true` 로 보내 통계·이력에 남기지 않는다.
   Future<Result<AnnualLeave, NetworkError>> calculateAnnualLeave({
     required CalculationType calculationType,
     required DateTime hireDate,
@@ -25,5 +26,6 @@ abstract interface class AnnualLeaveRepository {
     String? fiscalYear,
     required List<NonWorkingPeriod> nonWorkingPeriods,
     required List<DateTime> companyHolidays,
+    bool skipLog = false,
   });
 }

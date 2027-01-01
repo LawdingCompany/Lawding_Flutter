@@ -22,7 +22,19 @@ import 'recent_leave_history_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   final VoidCallback? onAuthRequired;
-  const DashboardScreen({super.key, this.onAuthRequired});
+
+  /// 3탭 셸에서 「연차 계산하기」 버튼 — 없으면 기존 4탭 인덱스(1=계산기)로 전환
+  final VoidCallback? onOpenCalculator;
+
+  /// 3탭 셸에서 「캘린더 보기」 버튼 — 없으면 기존 4탭 인덱스(3=캘린더)로 전환
+  final VoidCallback? onOpenCalendar;
+
+  const DashboardScreen({
+    super.key,
+    this.onAuthRequired,
+    this.onOpenCalculator,
+    this.onOpenCalendar,
+  });
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -349,7 +361,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             icon: 'assets/icons/calendar.svg',
             onTap: () {
               AnalyticsService().logDashboardActionTapped('calculator');
-              ref.read(activeTabIndexProvider.notifier).state = 1;
+              if (widget.onOpenCalculator != null) {
+                widget.onOpenCalculator!();
+              } else {
+                ref.read(activeTabIndexProvider.notifier).state = 1;
+              }
             },
           ),
         ),
@@ -360,7 +376,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             icon: 'assets/icons/calendarCheck.svg',
             onTap: () {
               AnalyticsService().logDashboardActionTapped('calendar');
-              ref.read(activeTabIndexProvider.notifier).state = 3;
+              if (widget.onOpenCalendar != null) {
+                widget.onOpenCalendar!();
+              } else {
+                ref.read(activeTabIndexProvider.notifier).state = 3;
+              }
             },
           ),
         ),

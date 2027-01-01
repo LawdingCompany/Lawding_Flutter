@@ -8,6 +8,7 @@ import '../../data/dictionary/dictionary_repository_impl.dart';
 import '../../data/feedback/feedback_repository_impl.dart';
 import '../../data/holiday/holiday_repository_impl.dart';
 import '../../data/auth/auth_repository_impl.dart';
+import '../../data/calendar/leave_accrual_repository_impl.dart';
 import '../../data/calendar_event/calendar_event_repository_impl.dart';
 import '../../data/leave_dashboard/leave_dashboard_repository_impl.dart';
 import '../../data/leave_policy/leave_policy_repository_impl.dart';
@@ -19,6 +20,7 @@ import '../../domain/repositories/annual_leave_repository.dart';
 import '../../domain/repositories/app_version_repository.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/calendar_event_repository.dart';
+import '../../domain/repositories/leave_accrual_repository.dart';
 import '../../domain/repositories/dictionary_repository.dart';
 import '../../domain/repositories/feedback_repository.dart';
 import '../../domain/repositories/holiday_repository.dart';
@@ -42,10 +44,15 @@ import '../../domain/usecases/update_profile_usecase.dart';
 import '../../domain/usecases/update_remaining_leave_minutes_usecase.dart';
 import '../../domain/usecases/get_leave_dashboard_usecase.dart';
 import '../../domain/usecases/get_user_me_usecase.dart';
+import '../../domain/usecases/get_leave_accruals_usecase.dart';
+import '../../domain/usecases/reset_leave_balance_usecase.dart';
+import '../../domain/usecases/get_pending_accruals_usecase.dart';
+import '../../domain/usecases/confirm_pending_accrual_usecase.dart';
 
 part 'providers.g.dart';
 
-/// 현재 활성 탭 인덱스 — 탭 외부(설정 등)에서 탭 전환이 필요할 때 사용
+/// 현재 활성 탭 인덱스 — 탭 외부(설정·딥링크 등)에서 탭 전환이 필요할 때 사용
+/// 3탭 셸(웹과 동일): 0 = 캘린더, 1 = 대시보드, 2 = 설정
 final activeTabIndexProvider = StateProvider<int>((ref) => 0);
 
 /// 캘린더 탭 로그인 상태 — 로그아웃 시 외부에서 false로 리셋 가능
@@ -161,6 +168,12 @@ LeaveDashboardRepository leaveDashboardRepository(Ref ref) {
   return LeaveDashboardRepositoryImpl(dioClient);
 }
 
+@riverpod
+LeaveAccrualRepository leaveAccrualRepository(Ref ref) {
+  final dioClient = ref.watch(authDioClientProvider);
+  return LeaveAccrualRepositoryImpl(dioClient);
+}
+
 // ============================================================================
 // Domain Layer (UseCases)
 // ============================================================================
@@ -274,4 +287,28 @@ DeleteAccountUseCase deleteAccountUseCase(Ref ref) {
 GetUserMeUseCase getUserMeUseCase(Ref ref) {
   final repository = ref.watch(userRepositoryProvider);
   return GetUserMeUseCase(repository);
+}
+
+@riverpod
+GetLeaveAccrualsUseCase getLeaveAccrualsUseCase(Ref ref) {
+  final repository = ref.watch(leaveAccrualRepositoryProvider);
+  return GetLeaveAccrualsUseCase(repository);
+}
+
+@riverpod
+ResetLeaveBalanceUseCase resetLeaveBalanceUseCase(Ref ref) {
+  final repository = ref.watch(leaveAccrualRepositoryProvider);
+  return ResetLeaveBalanceUseCase(repository);
+}
+
+@riverpod
+GetPendingAccrualsUseCase getPendingAccrualsUseCase(Ref ref) {
+  final repository = ref.watch(leaveAccrualRepositoryProvider);
+  return GetPendingAccrualsUseCase(repository);
+}
+
+@riverpod
+ConfirmPendingAccrualUseCase confirmPendingAccrualUseCase(Ref ref) {
+  final repository = ref.watch(leaveAccrualRepositoryProvider);
+  return ConfirmPendingAccrualUseCase(repository);
 }

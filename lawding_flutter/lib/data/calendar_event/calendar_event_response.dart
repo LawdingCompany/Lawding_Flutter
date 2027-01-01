@@ -1,3 +1,5 @@
+import '../../domain/entities/event_color_code.dart';
+
 /// 캘린더 이벤트 목록 API 응답 모델
 /// GET /v1/calendar-events?year={year}&month={month}
 class CalendarEventListApiResponse {
@@ -68,6 +70,9 @@ class CalendarEventItemResponse {
   final bool isAllDay;
   final bool isLeaveEvent;
 
+  /// 사용자가 고른 일정 색(파스텔 8색). null 이면 미지정 — 종류별 기본색
+  final EventColorCode? color;
+
   const CalendarEventItemResponse({
     required this.id,
     required this.title,
@@ -77,6 +82,7 @@ class CalendarEventItemResponse {
     required this.usedLeaveMinutes,
     required this.isAllDay,
     required this.isLeaveEvent,
+    this.color,
   });
 
   factory CalendarEventItemResponse.fromJson(Map<String, dynamic> json) {
@@ -90,6 +96,8 @@ class CalendarEventItemResponse {
       usedLeaveMinutes: int.parse((json['usedLeaveMinutes'] ?? 0).toString()),
       isAllDay: json['isAllDay'] as bool,
       isLeaveEvent: json['isLeaveEvent'] as bool,
+      // 허용한 8색이 아니면 null(미지정) — 종류별 기본색으로 보인다
+      color: EventColorCode.fromApi(json['color']),
     );
   }
 }

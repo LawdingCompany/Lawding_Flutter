@@ -23,6 +23,12 @@ abstract interface class CalendarEventRepository {
     required CalendarEventRequest request,
   });
 
+  /// 캘린더 이벤트 생성 후 서버가 돌려준 id·제목·색을 함께 반환한다(웹 `calendarApi.createEvent` 응답 `{id,title,color}`).
+  /// 캘린더 캐시를 재조회 없이 로컬 패치할 id 가 필요할 때 쓴다.
+  Future<Result<CalendarEventCreated, NetworkError>> createCalendarEventReturning({
+    required CalendarEventRequest request,
+  });
+
   /// 캘린더 이벤트 수정
   /// PUT /v1/calendar-events/{id}
   Future<Result<void, NetworkError>> updateCalendarEvent({

@@ -13,6 +13,7 @@ extension CalendarEventItemResponseMapper on CalendarEventItemResponse {
       usedLeaveMinutes: usedLeaveMinutes,
       isAllDay: isAllDay,
       isLeaveEvent: isLeaveEvent,
+      color: color,
     );
   }
 }

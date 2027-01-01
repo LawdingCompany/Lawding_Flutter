@@ -16,11 +16,16 @@ class LeaveDashboardRepositoryImpl implements LeaveDashboardRepository {
   LeaveDashboardRepositoryImpl(this._client);
 
   @override
-  Future<Result<LeaveDashboard, NetworkError>> get() async {
+  Future<Result<LeaveDashboard, NetworkError>> get({
+    bool excludePendingAnnual = true,
+  }) async {
     try {
-      const request = ApiRequest(
+      final request = ApiRequest(
         method: HttpMethod.get,
         path: ApiEndpoints.leaveDashboard,
+        queryParameters: excludePendingAnnual
+            ? const {'excludePendingAnnual': 'true'}
+            : null,
       );
       final response = await _client.request(request);
       final body = response.data as Map<String, dynamic>;

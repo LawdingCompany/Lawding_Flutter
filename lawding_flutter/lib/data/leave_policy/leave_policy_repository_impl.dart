@@ -3,6 +3,7 @@ import '../../domain/entities/leave_policy.dart';
 import '../../domain/entities/leave_policy_request.dart';
 import '../../domain/repositories/leave_policy_repository.dart';
 import '../network/api_endpoints.dart';
+import '../network/api_headers.dart';
 import '../network/api_request.dart';
 import '../network/dio_client.dart';
 import '../network/http_methods.dart';
@@ -67,13 +68,43 @@ class LeavePolicyRepositoryImpl implements LeavePolicyRepository {
   }
 
   @override
-  Future<Result<void, NetworkError>> update(LeavePolicyRequest request) async {
+  Future<Result<void, NetworkError>> update(
+    LeavePolicyRequest request, {
+    String? reauthToken,
+  }) async {
     try {
+      final headers = <String, dynamic>{
+        // 새 앱 옵트인 — BE가 지원하면 웹과 같은 재인증·초기화 경로를 탄다(기존 앱은 이 헤더가 없음)
+        if (ApiHeaders.policyResetFlowOptIn) ApiHeaders.policyResetFlow: 'true',
+        if (reauthToken != null && reauthToken.isNotEmpty)
+          ApiHeaders.reauthToken: reauthToken,
+      };
       await _client.request(
         ApiRequest(
           method: HttpMethod.put,
           path: ApiEndpoints.leavePolicy,
           body: request.toJson(),
+          headers: headers.isEmpty ? null : headers,
+        ),
+      );
+      return const Success(null);
+    } on NetworkError catch (error) {
+      return Failure(error);
+    } catch (e) {
+      return Failure(ServerError(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void, NetworkError>> updateMonthlyExpiry({
+    required bool useFiscalYearExpiry,
+  }) async {
+    try {
+      await _client.request(
+        ApiRequest(
+          method: HttpMethod.patch,
+          path: ApiEndpoints.leavePolicyMonthlyExpiry,
+          body: {'useFiscalYearExpiry': useFiscalYearExpiry},
         ),
       );
       return const Success(null);

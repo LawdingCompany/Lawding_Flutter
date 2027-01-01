@@ -59,14 +59,24 @@ UserMe makeUserMe({
 
 class FakeUserRepository implements UserRepository {
   Result<UserMe, NetworkError> me = Success(makeUserMe());
+  String? lastNickname;
 
   @override
-  Future<Result<UserMe, NetworkError>> getMe() async => me;
+  Future<Result<UserMe, NetworkError>> getMe({
+    bool excludePendingAnnual = true,
+  }) async => me;
 
   @override
-  Future<Result<void, NetworkError>> updateProfile({
+  Future<Result<UserProfile?, NetworkError>> updateProfile({
     required String nickname,
-  }) async => const Success(null);
+  }) async {
+    lastNickname = nickname;
+    final current = me;
+    if (current is Success<UserMe, NetworkError>) {
+      return Success(current.value.user.copyWith(nickname: nickname));
+    }
+    return const Success(null);
+  }
 
   @override
   Future<Result<void, NetworkError>> deleteAccount() async =>
@@ -110,6 +120,8 @@ class FakeLeavePolicyRepository implements LeavePolicyRepository {
   Result<LeavePolicy, NetworkError> policy = Success(makePolicy());
   bool shouldFail = false;
   LeavePolicyRequest? updated;
+  String? lastReauthToken;
+  bool? lastMonthlyExpiry;
 
   @override
   Future<Result<LeavePolicy, NetworkError>> fetch() async => policy;
@@ -122,9 +134,22 @@ class FakeLeavePolicyRepository implements LeavePolicyRepository {
   Future<Result<void, NetworkError>> delete() async => const Success(null);
 
   @override
-  Future<Result<void, NetworkError>> update(LeavePolicyRequest request) async {
+  Future<Result<void, NetworkError>> update(
+    LeavePolicyRequest request, {
+    String? reauthToken,
+  }) async {
     if (shouldFail) return const Failure(ServerError(message: 'fail'));
     updated = request;
+    lastReauthToken = reauthToken;
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void, NetworkError>> updateMonthlyExpiry({
+    required bool useFiscalYearExpiry,
+  }) async {
+    if (shouldFail) return const Failure(ServerError(message: 'fail'));
+    lastMonthlyExpiry = useFiscalYearExpiry;
     return const Success(null);
   }
 }

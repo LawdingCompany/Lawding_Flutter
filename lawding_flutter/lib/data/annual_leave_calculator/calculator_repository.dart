@@ -11,8 +11,12 @@ class CalculatorRepository {
   CalculatorRepository(this._client);
 
   /// 연차 계산 API 호출
-  Future<CalculatorResponse> calculate(CalculatorCalculateParams params) async {
-    final request = CalculatorApi.calculate(params);
+  /// [skipLog] 가 true 면 통계·이력에 남기지 않는 조용한 호출로 보낸다.
+  Future<CalculatorResponse> calculate(
+    CalculatorCalculateParams params, {
+    bool skipLog = false,
+  }) async {
+    final request = CalculatorApi.calculate(params, skipLog: skipLog);
     final response = await _client.request(request);
     return CalculatorResponse.fromJson(response.data as Map<String, dynamic>);
   }

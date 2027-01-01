@@ -5,21 +5,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/core/result.dart';
+import '../../../domain/entities/user_me.dart';
 import '../../../infrastructure/services/analytics_service.dart';
 import '../../../infrastructure/services/app_version_service.dart';
 import '../../../infrastructure/services/crashlytics_service.dart';
 import '../../core/design_system.dart';
 import '../../providers/providers.dart';
+import '../../providers/calendar_data_controller.dart';
 import '../../widgets/force_update_dialog.dart';
 import '../../widgets/leave_usage_type_prompt.dart';
 import '../auth/login_screen.dart';
-import '../basic_info/basic_info_screen.dart';
-import '../calendar/calendar_screen.dart';
 import '../calendar/calendar_tutorial_screen.dart';
-import '../calculator/calculator_screen.dart';
-import '../dashboard/dashboard_screen.dart';
-import '../dictionary/dictionary_screen.dart';
-import '../main/main_tab_screen.dart';
+import '../calendar_home/calendar_home_tabs.dart';
+import '../calendar_home/calendar_view.dart';
+import '../onboarding/onboarding_wizard.dart';
+import '../shell/web_calendar_shell.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -33,7 +33,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   final _crashlytics = CrashlyticsService();
   final _appVersionService = AppVersionService();
   final _startTime = DateTime.now();
-  final _dictionaryScreenKey = GlobalKey();
   final _calendarScreenKey = GlobalKey<_CalendarTabScreenState>();
 
   @override
@@ -79,9 +78,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     final result = await ref.read(getUserMeUseCaseProvider).execute();
     result.fold(
       onSuccess: (me) {
-        ref.read(dailyWorkMinutesProvider.notifier).state =
-            me.leavePolicy.dailyWorkMinutes;
-        if (me.user.onboardingCompleted) {
+        // 캘린더 공유 캐시에 내 정보(정책·잔액·미입력 플래그)를 바로 반영한다
+        ref.read(calendarDataProvider.notifier).applyMe(me);
+        final policy = me.leavePolicy;
+        if (policy != null) {
+          ref.read(dailyWorkMinutesProvider.notifier).state =
+              policy.dailyWorkMinutes;
+        }
+        // 웹과 동일: 온보딩 완료 && 정책 있음 → 캘린더 홈, 아니면 온보딩
+        if (!me.needsOnboarding) {
           ref.read(calendarAuthStateProvider.notifier).state = true;
           unawaited(checkLeaveUsageTypeMissing(ref));
         }
@@ -147,79 +152,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Widget _buildMainTabs() {
-    return MainTabScreen(
-      tabs: [
-        TabItemInfo(
-          title: '나의 연차',
-          icon: Image.asset(
-            'assets/icons/dashboard_tabbar_black.png',
-            width: 24,
-            height: 24,
+    // D1 확정: 웹과 동일한 3탭(캘린더·대시보드·설정) + 상단 피드백·사전·계산기 셸.
+    // 웹 CalendarHome 처럼 3탭 + 도래 확인/재설정 모달 오케스트레이션을 CalendarHomeTabs 가 맡는다.
+    return CalendarHomeTabs(
+      calendarTabBuilder: (context, onGoDashboard, onOpenLeaveReset) =>
+          _CalendarTabScreen(
+            key: _calendarScreenKey,
+            onGoDashboard: onGoDashboard,
+            onOpenLeaveReset: onOpenLeaveReset,
           ),
-          activeIcon: Image.asset(
-            'assets/icons/dashboard_tabbar.png',
-            width: 24,
-            height: 24,
-          ),
-          screen: DashboardScreen(
-            onAuthRequired: () =>
-                _calendarScreenKey.currentState?.showTutorialIfNeeded(),
-          ),
-        ),
-        TabItemInfo(
-          title: '연차 계산기',
-          icon: Image.asset(
-            'assets/icons/calculator_outlined.png',
-            width: 24,
-            height: 24,
-          ),
-          activeIcon: Image.asset(
-            'assets/icons/calculator.png',
-            width: 24,
-            height: 24,
-          ),
-          screen: const CalculatorScreen(),
-        ),
-        TabItemInfo(
-          title: '연차 사전',
-          icon: Image.asset(
-            'assets/icons/dictionary_outlined.png',
-            width: 24,
-            height: 24,
-          ),
-          activeIcon: Image.asset(
-            'assets/icons/dictionary.png',
-            width: 24,
-            height: 24,
-          ),
-          screen: DictionaryScreen(key: _dictionaryScreenKey),
-          onTabActivated: () {
-            // 탭이 활성화되면 DictionaryScreen의 onTabActivated 메서드 호출
-            final state = _dictionaryScreenKey.currentState;
-            if (state != null && state.mounted) {
-              (state as TabActivationMixin).onTabActivated();
-            }
-          },
-        ),
-        TabItemInfo(
-          title: '연차 캘린더',
-          icon: Image.asset(
-            'assets/icons/calendar_tabbar_black.png',
-            width: 24,
-            height: 24,
-          ),
-          activeIcon: Image.asset(
-            'assets/icons/calendar_tabbar.png',
-            width: 24,
-            height: 24,
-          ),
-          screen: _CalendarTabScreen(key: _calendarScreenKey),
-          onTabActivated: () {
-            _calendarScreenKey.currentState?.showTutorialIfNeeded();
-            _calendarScreenKey.currentState?.refreshCalendar();
-          },
-        ),
-      ],
+      onLoggedOut: () =>
+          _calendarScreenKey.currentState?.showTutorialIfNeeded(),
     );
   }
 
@@ -241,7 +184,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
 // 캘린더 탭 진입 시 로그인 여부를 확인하고 적절한 화면을 표시하는 래퍼
 class _CalendarTabScreen extends ConsumerStatefulWidget {
-  const _CalendarTabScreen({super.key});
+  final VoidCallback? onGoDashboard;
+  final VoidCallback? onOpenLeaveReset;
+
+  const _CalendarTabScreen({super.key, this.onGoDashboard, this.onOpenLeaveReset});
 
   @override
   ConsumerState<_CalendarTabScreen> createState() => _CalendarTabScreenState();
@@ -259,6 +205,11 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     super.initState();
     _loadTutorialShown();
     _subscribeToSessionExpired();
+    // 3탭 셸에서는 캘린더가 첫 화면이다 — 웹 CalendarGate 처럼 로그인·튜토리얼·온보딩 분기를 시작한다
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showTutorialIfNeeded();
+    });
   }
 
   void _subscribeToSessionExpired() {
@@ -301,19 +252,24 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
 
         result.fold(
           onSuccess: (me) {
+            // 캘린더 공유 캐시에 내 정보(정책·잔액·미입력 플래그)를 바로 반영한다
+            ref.read(calendarDataProvider.notifier).applyMe(me);
             debugPrint('[Calendar] me 응답:');
             debugPrint('  id                  : ${me.user.id}');
             debugPrint('  nickname            : ${me.user.nickname}');
             debugPrint('  onboardingCompleted : ${me.user.onboardingCompleted}');
-            ref.read(dailyWorkMinutesProvider.notifier).state =
-                me.leavePolicy.dailyWorkMinutes;
-            if (me.user.onboardingCompleted) {
+            final policy = me.leavePolicy;
+            if (policy != null) {
+              ref.read(dailyWorkMinutesProvider.notifier).state =
+                  policy.dailyWorkMinutes;
+            }
+            if (!me.needsOnboarding) {
               ref.read(calendarAuthStateProvider.notifier).state = true;
               unawaited(checkLeaveUsageTypeMissing(ref));
               setState(() => _isLoading = false);
             } else {
               setState(() => _isLoading = false);
-              _showBasicInfoScreen();
+              _showOnboarding(me: me);
             }
           },
           onFailure: (error) {
@@ -364,12 +320,13 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     }
   }
 
-  void _showBasicInfoScreen() {
+  /// 웹 `needsOnboarding` → 온보딩 7단계 위저드 (Phase 2 — 웹 OnboardingWizard 1:1)
+  void _showOnboarding({UserMe? me}) {
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder(
         opaque: true,
         pageBuilder: (context, animation, secondaryAnimation) =>
-            BasicInfoScreen(onCompleted: _onUserInfoCompleted),
+            OnboardingWizard(onCompleted: _onUserInfoCompleted, userMe: me),
         transitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
@@ -394,9 +351,13 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     final result = await ref.read(getUserMeUseCaseProvider).execute();
     result.fold(
       onSuccess: (me) {
-        ref.read(dailyWorkMinutesProvider.notifier).state =
-            me.leavePolicy.dailyWorkMinutes;
-        if (me.user.onboardingCompleted) {
+        ref.read(calendarDataProvider.notifier).applyMe(me);
+        final policy = me.leavePolicy;
+        if (policy != null) {
+          ref.read(dailyWorkMinutesProvider.notifier).state =
+              policy.dailyWorkMinutes;
+        }
+        if (!me.needsOnboarding) {
           unawaited(checkLeaveUsageTypeMissing(ref));
         }
       },
@@ -404,29 +365,40 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     );
   }
 
-  void _onLoginSuccess(bool onboardingCompleted) {
+  Future<void> _onLoginSuccess(bool onboardingCompleted) async {
     Navigator.of(context, rootNavigator: true).pop();
 
+    // 웹과 동일: 로그인 성공 뒤 `onboardingCompleted && policy` 면 캘린더, 없으면 온보딩
+    final hasToken = await ref.read(authRepositoryProvider).isLoggedIn();
+    if (!mounted) return;
+    if (hasToken) {
+      final result = await ref.read(getUserMeUseCaseProvider).execute();
+      if (!mounted) return;
+      switch (result) {
+        case Success(:final value):
+          ref.read(calendarDataProvider.notifier).applyMe(value);
+          final policy = value.leavePolicy;
+          if (policy != null) {
+            ref.read(dailyWorkMinutesProvider.notifier).state =
+                policy.dailyWorkMinutes;
+          }
+          if (value.needsOnboarding) {
+            _showOnboarding(me: value);
+          } else {
+            unawaited(checkLeaveUsageTypeMissing(ref));
+            ref.read(calendarAuthStateProvider.notifier).state = true;
+          }
+          return;
+        case Failure():
+          break;
+      }
+    }
     if (onboardingCompleted) {
-      _fetchUserMe();
+      unawaited(_fetchUserMe());
       ref.read(calendarAuthStateProvider.notifier).state = true;
     } else {
-      Navigator.of(context, rootNavigator: true).push(
-        PageRouteBuilder(
-          opaque: true,
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              BasicInfoScreen(onCompleted: _onUserInfoCompleted),
-          transitionDuration: const Duration(milliseconds: 300),
-          transitionsBuilder:
-              (context, animation, secondaryAnimation, child) =>
-                  FadeTransition(opacity: animation, child: child),
-        ),
-      );
+      _showOnboarding();
     }
-  }
-
-  void refreshCalendar() {
-    ref.read(leaveDataRefreshProvider.notifier).state++;
   }
 
   void _onUserInfoCompleted() {
@@ -438,7 +410,18 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoggedIn = ref.watch(calendarAuthStateProvider);
-    if (isLoggedIn) return const CalendarScreen();
+    if (isLoggedIn) {
+      return CalendarView(
+        onGoDashboard:
+            widget.onGoDashboard ??
+            () => ref.read(activeTabIndexProvider.notifier).state =
+                WebShellTab.dashboard.tabIndex,
+        onOpenLeaveReset:
+            widget.onOpenLeaveReset ??
+            () => ref.read(activeTabIndexProvider.notifier).state =
+                WebShellTab.dashboard.tabIndex,
+      );
+    }
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     return _buildLoginPrompt();
   }

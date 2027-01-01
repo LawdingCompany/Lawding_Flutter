@@ -47,6 +47,7 @@ class UpdateLeaveUsageTypeUseCase {
     LeaveUsageType type,
   ) {
     final balance = me.leaveBalance;
+    if (balance == null) return null;
     final dailyMinutes = balance.avgDailyWorkHours * 60;
     if (me.user.nickname.isEmpty || dailyMinutes <= 0) return null;
 

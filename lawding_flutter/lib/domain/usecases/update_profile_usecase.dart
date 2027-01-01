@@ -1,4 +1,5 @@
 import '../core/result.dart';
+import '../entities/user_profile.dart';
 import '../repositories/user_repository.dart';
 import '../../data/network/network_error.dart';
 
@@ -7,7 +8,9 @@ class UpdateProfileUseCase {
 
   UpdateProfileUseCase(this._repository);
 
-  Future<Result<void, NetworkError>> execute({required String nickname}) {
+  Future<Result<UserProfile?, NetworkError>> execute({
+    required String nickname,
+  }) {
     return _repository.updateProfile(nickname: nickname);
   }
 }
