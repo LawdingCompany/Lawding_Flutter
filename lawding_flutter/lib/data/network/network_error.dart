@@ -23,7 +23,22 @@ class ServerError extends NetworkError {
   final int? statusCode;
   final String message;
 
-  const ServerError({required this.message, this.statusCode});
+  /// 서버 응답의 `code`(예: 재인증 필요 2005, 재인증 만료 2006, 일정 색 오류 2203, 미입력 상태 2108)
+  final int? code;
+
+  /// 서버 응답의 `traceId` — 장애 추적용
+  final String? traceId;
+
+  const ServerError({
+    required this.message,
+    this.statusCode,
+    this.code,
+    this.traceId,
+  });
+
+  @override
+  String toString() =>
+      'ServerError(statusCode: $statusCode, code: $code, message: $message)';
 }
 
 /// 알 수 없는 에러

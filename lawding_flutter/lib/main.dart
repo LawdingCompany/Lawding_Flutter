@@ -89,7 +89,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     if (_lastAddCalendarHandled != null &&
         now.difference(_lastAddCalendarHandled!).inSeconds < 3) return;
     _lastAddCalendarHandled = now;
-    ref.read(activeTabIndexProvider.notifier).state = 3;
+    // 3탭 셸(웹과 동일)에서 캘린더 탭은 0번이다
+    ref.read(activeTabIndexProvider.notifier).state = 0;
   }
 
 

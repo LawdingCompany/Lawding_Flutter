@@ -12,6 +12,9 @@ class LeavePolicy {
   final Map<String, WorkTimeSlot> breakTimePattern; // "HH:mm:ss"
   final LeaveUsageType? leaveUsageType; // 최소 연차 사용 단위
 
+  /// 회계연도 월차 만료일 옵션 사용 중 여부 — true 이면 월차의 유효 만료일이 회계연도 말일이다
+  final bool useFiscalYearMonthlyExpiry;
+
   const LeavePolicy({
     required this.userId,
     required this.acceptedAt,
@@ -22,6 +25,7 @@ class LeavePolicy {
     required this.workPattern,
     required this.breakTimePattern,
     this.leaveUsageType,
+    this.useFiscalYearMonthlyExpiry = false,
   });
 
   /// 하루 평균 순 근무시간(분): (근무시간 - 휴게시간) 평균

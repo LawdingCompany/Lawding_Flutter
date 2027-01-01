@@ -82,8 +82,8 @@ void main() {
     expect(request.totalLeave, 15.06);
     expect(request.usedLeave, 1.024);
     // 서버가 다시 분으로 바꿔도(반올림) 원래 분이 그대로 나온다
-    expect((request.totalLeave * 498).round(), 7500);
-    expect((request.usedLeave * 498).round(), 510);
+    expect((request.totalLeave! * 498).round(), 7500);
+    expect((request.usedLeave! * 498).round(), 510);
   });
 
   test('정책 조회(GET) 실패 → PUT 하지 않고 Failure', () async {

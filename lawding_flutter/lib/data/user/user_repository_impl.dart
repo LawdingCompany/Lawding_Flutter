@@ -14,11 +14,16 @@ class UserRepositoryImpl implements UserRepository {
   UserRepositoryImpl(this._client);
 
   @override
-  Future<Result<UserMe, NetworkError>> getMe() async {
+  Future<Result<UserMe, NetworkError>> getMe({
+    bool excludePendingAnnual = true,
+  }) async {
     try {
-      const request = ApiRequest(
+      final request = ApiRequest(
         method: HttpMethod.get,
         path: ApiEndpoints.userMe,
+        queryParameters: excludePendingAnnual
+            ? const {'excludePendingAnnual': 'true'}
+            : null,
       );
       final response = await _client.request(request);
       final body = response.data as Map<String, dynamic>;

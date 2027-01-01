@@ -6,9 +6,9 @@ part of 'providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authRepositoryHash() => r'a8767550d220ede9bb05149c073a651c4422d5ef';
+String _$authRepositoryHash() => r'b89375bbc6da83b095da49b4009834a829971a80';
 
-/// AuthRepository Provider
+/// AuthRepository Provider — keepAlive: 앱 전체에서 단일 인스턴스 유지
 ///
 /// Copied from [authRepository].
 @ProviderFor(authRepository)
@@ -44,13 +44,14 @@ final dioClientProvider = AutoDisposeProvider<DioClient>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef DioClientRef = AutoDisposeProviderRef<DioClient>;
-String _$authDioClientHash() => r'851e368a34fe3ee44899b2f53260115ef746d2d9';
+String _$authDioClientHash() => r'c4d14eb8b4625a23aa9ea0df1fda8bdf42c1ec2f';
 
 /// Auth DioClient Provider — 로그인 필요 API용 (Bearer 토큰 주입 + 401 재시도)
+/// keepAlive: dispose/재생성 시 _AuthInterceptor 상태 초기화로 single-flight 보장이 깨지는 것 방지
 ///
 /// Copied from [authDioClient].
 @ProviderFor(authDioClient)
-final authDioClientProvider = AutoDisposeProvider<DioClient>.internal(
+final authDioClientProvider = Provider<DioClient>.internal(
   authDioClient,
   name: r'authDioClientProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -62,7 +63,7 @@ final authDioClientProvider = AutoDisposeProvider<DioClient>.internal(
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-typedef AuthDioClientRef = AutoDisposeProviderRef<DioClient>;
+typedef AuthDioClientRef = ProviderRef<DioClient>;
 String _$baseUrlHash() => r'0678def68d5409a9a974f607bf2eccb6659a8530';
 
 /// baseUrl Provider
@@ -254,6 +255,26 @@ final leaveDashboardRepositoryProvider =
 // ignore: unused_element
 typedef LeaveDashboardRepositoryRef =
     AutoDisposeProviderRef<LeaveDashboardRepository>;
+String _$leaveAccrualRepositoryHash() =>
+    r'96e19609df4aeec5996ae62d863e6d2c5706020a';
+
+/// See also [leaveAccrualRepository].
+@ProviderFor(leaveAccrualRepository)
+final leaveAccrualRepositoryProvider =
+    AutoDisposeProvider<LeaveAccrualRepository>.internal(
+      leaveAccrualRepository,
+      name: r'leaveAccrualRepositoryProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$leaveAccrualRepositoryHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef LeaveAccrualRepositoryRef =
+    AutoDisposeProviderRef<LeaveAccrualRepository>;
 String _$calculateAnnualLeaveUseCaseHash() =>
     r'b8f17d7996bac3a788a250d5a3b68fe30b82be78';
 
@@ -553,7 +574,7 @@ final updateProfileUseCaseProvider =
 // ignore: unused_element
 typedef UpdateProfileUseCaseRef = AutoDisposeProviderRef<UpdateProfileUseCase>;
 String _$updateRemainingLeaveMinutesUseCaseHash() =>
-    r'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+    r'bea6bee3798bdc5a63fde8793ae9e2517b64dd39';
 
 /// See also [updateRemainingLeaveMinutesUseCase].
 @ProviderFor(updateRemainingLeaveMinutesUseCase)
@@ -611,5 +632,85 @@ final getUserMeUseCaseProvider = AutoDisposeProvider<GetUserMeUseCase>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef GetUserMeUseCaseRef = AutoDisposeProviderRef<GetUserMeUseCase>;
+String _$getLeaveAccrualsUseCaseHash() =>
+    r'0cadd259ba43acdce8d74d38dee4ab0de1766a43';
+
+/// See also [getLeaveAccrualsUseCase].
+@ProviderFor(getLeaveAccrualsUseCase)
+final getLeaveAccrualsUseCaseProvider =
+    AutoDisposeProvider<GetLeaveAccrualsUseCase>.internal(
+      getLeaveAccrualsUseCase,
+      name: r'getLeaveAccrualsUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$getLeaveAccrualsUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef GetLeaveAccrualsUseCaseRef =
+    AutoDisposeProviderRef<GetLeaveAccrualsUseCase>;
+String _$resetLeaveBalanceUseCaseHash() =>
+    r'dc9e3e4fd453f325fa21ea2dbbfe8512c9060e4b';
+
+/// See also [resetLeaveBalanceUseCase].
+@ProviderFor(resetLeaveBalanceUseCase)
+final resetLeaveBalanceUseCaseProvider =
+    AutoDisposeProvider<ResetLeaveBalanceUseCase>.internal(
+      resetLeaveBalanceUseCase,
+      name: r'resetLeaveBalanceUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$resetLeaveBalanceUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef ResetLeaveBalanceUseCaseRef =
+    AutoDisposeProviderRef<ResetLeaveBalanceUseCase>;
+String _$getPendingAccrualsUseCaseHash() =>
+    r'303d5c8095e560cb0ea03db273aa7289ac4d1806';
+
+/// See also [getPendingAccrualsUseCase].
+@ProviderFor(getPendingAccrualsUseCase)
+final getPendingAccrualsUseCaseProvider =
+    AutoDisposeProvider<GetPendingAccrualsUseCase>.internal(
+      getPendingAccrualsUseCase,
+      name: r'getPendingAccrualsUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$getPendingAccrualsUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef GetPendingAccrualsUseCaseRef =
+    AutoDisposeProviderRef<GetPendingAccrualsUseCase>;
+String _$confirmPendingAccrualUseCaseHash() =>
+    r'bab9901d633228ce6e4122a84b793e7eab23d743';
+
+/// See also [confirmPendingAccrualUseCase].
+@ProviderFor(confirmPendingAccrualUseCase)
+final confirmPendingAccrualUseCaseProvider =
+    AutoDisposeProvider<ConfirmPendingAccrualUseCase>.internal(
+      confirmPendingAccrualUseCase,
+      name: r'confirmPendingAccrualUseCaseProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$confirmPendingAccrualUseCaseHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef ConfirmPendingAccrualUseCaseRef =
+    AutoDisposeProviderRef<ConfirmPendingAccrualUseCase>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

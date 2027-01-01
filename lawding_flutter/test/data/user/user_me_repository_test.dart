@@ -104,16 +104,16 @@ void main() {
 
       result.fold(
         onSuccess: (me) {
-          expect(me.leavePolicy.userId, 2);
-          expect(me.leavePolicy.leaveAccrualBasis, 1);
-          expect(me.leavePolicy.hireDate, '2024-05-08');
-          expect(me.leavePolicy.fiscalYearBaseMonth, isNull);
-          expect(me.leavePolicy.companySize, 30);
-          expect(me.leavePolicy.workPattern.length, 5);
-          expect(me.leavePolicy.workPattern['MONDAY']?.start, '09:00:00');
-          expect(me.leavePolicy.workPattern['MONDAY']?.end, '18:00:00');
-          expect(me.leavePolicy.breakTimePattern['MONDAY']?.start, '12:00:00');
-          expect(me.leavePolicy.breakTimePattern['MONDAY']?.end, '13:00:00');
+          expect(me.leavePolicy!.userId, 2);
+          expect(me.leavePolicy!.leaveAccrualBasis, 1);
+          expect(me.leavePolicy!.hireDate, '2024-05-08');
+          expect(me.leavePolicy!.fiscalYearBaseMonth, isNull);
+          expect(me.leavePolicy!.companySize, 30);
+          expect(me.leavePolicy!.workPattern.length, 5);
+          expect(me.leavePolicy!.workPattern['MONDAY']?.start, '09:00:00');
+          expect(me.leavePolicy!.workPattern['MONDAY']?.end, '18:00:00');
+          expect(me.leavePolicy!.breakTimePattern['MONDAY']?.start, '12:00:00');
+          expect(me.leavePolicy!.breakTimePattern['MONDAY']?.end, '13:00:00');
         },
         onFailure: (e) => fail('Should not fail: $e'),
       );
@@ -126,12 +126,12 @@ void main() {
 
       result.fold(
         onSuccess: (me) {
-          expect(me.leaveBalance.usedLeaveMinutes, 480);
-          expect(me.leaveBalance.remainingLeaveMinutes, 6240);
-          expect(me.leaveBalance.totalLeaveMinutes, 6720);
-          expect(me.leaveBalance.avgDailyWorkHours, 8.0);
-          expect(me.leaveBalance.remainingLeaveHours, 104.0);
-          expect(me.leaveBalance.remainingLeaveDays, 13.0);
+          expect(me.leaveBalance!.usedLeaveMinutes, 480);
+          expect(me.leaveBalance!.remainingLeaveMinutes, 6240);
+          expect(me.leaveBalance!.totalLeaveMinutes, 6720);
+          expect(me.leaveBalance!.avgDailyWorkHours, 8.0);
+          expect(me.leaveBalance!.remainingLeaveHours, 104.0);
+          expect(me.leaveBalance!.remainingLeaveDays, 13.0);
         },
         onFailure: (e) => fail('Should not fail: $e'),
       );
@@ -166,8 +166,8 @@ void main() {
 
         result.fold(
           onSuccess: (me) {
-            expect(me.leavePolicy.leaveAccrualBasis, 2);
-            expect(me.leavePolicy.fiscalYearBaseMonth, 3);
+            expect(me.leavePolicy!.leaveAccrualBasis, 2);
+            expect(me.leavePolicy!.fiscalYearBaseMonth, 3);
           },
           onFailure: (e) => fail('Should not fail: $e'),
         );

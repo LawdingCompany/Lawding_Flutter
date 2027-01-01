@@ -18,7 +18,6 @@ class DioClient {
   DioClient({
     required String baseUrl,
     AuthRepository? authRepository,
-    bool isTestMode = kDebugMode,
     Dio? dio,
     Dio? reissueDio, // 테스트 시 주입 가능
   }) : _dio =
@@ -32,7 +31,6 @@ class DioClient {
                  'Content-Type': 'application/json',
                  'Accept': 'application/json',
                  'X-Platform': _platformString,
-                 'X-Test': isTestMode.toString(),
                },
              ),
            ) {
@@ -40,7 +38,6 @@ class DioClient {
       _dio.options.baseUrl = baseUrl;
       _dio.options.headers.addAll({
         'X-Platform': _platformString,
-        'X-Test': isTestMode.toString(),
       });
     }
 
@@ -129,11 +126,23 @@ class DioClient {
             ? rawData['message']?.toString() ?? 'Server error'
             : rawData?.toString() ?? 'Server error';
 
+        // 서버 에러 코드(예: 2005/2006 재인증, 2203 색 오류, 2108 미입력 상태)와 traceId 보존
+        final rawCode = rawData is Map ? rawData['code'] : null;
+        final code = rawCode is num
+            ? rawCode.toInt()
+            : int.tryParse(rawCode?.toString() ?? '');
+        final traceId = rawData is Map ? rawData['traceId']?.toString() : null;
+
         if (statusCode == 401) {
           return const UnauthorizedError();
         }
 
-        return ServerError(message: message, statusCode: statusCode);
+        return ServerError(
+          message: message,
+          statusCode: statusCode,
+          code: code,
+          traceId: traceId,
+        );
 
       default:
         return const UnknownNetworkError();

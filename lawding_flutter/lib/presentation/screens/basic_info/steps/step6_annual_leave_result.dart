@@ -80,6 +80,8 @@ class _Step6AnnualLeaveResultState extends ConsumerState<Step6AnnualLeaveResult>
       hireDate: data.hireDate,
       referenceDate: now,
       fiscalYear: fiscalYear,
+      // 온보딩 진입 시 자동 계산은 조용한 호출 — 통계·이력에 남기지 않는다
+      skipLog: true,
     );
 
     if (!mounted) return;

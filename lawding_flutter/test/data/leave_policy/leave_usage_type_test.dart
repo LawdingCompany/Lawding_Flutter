@@ -89,10 +89,10 @@ void main() {
       expect(
         parse(
           _policyJson(leaveUsageType: 'QUARTER_DAY'),
-        ).leavePolicy.leaveUsageType,
+        ).leavePolicy!.leaveUsageType,
         LeaveUsageType.quarterDay,
       );
-      expect(parse(_policyJson()).leavePolicy.leaveUsageType, isNull);
+      expect(parse(_policyJson()).leavePolicy!.leaveUsageType, isNull);
     });
   });
 

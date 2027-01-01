@@ -12,6 +12,7 @@ class CalculateAnnualLeaveUseCase {
   CalculateAnnualLeaveUseCase(this._repository);
 
   /// 연차 계산 실행
+  /// [skipLog] 가 true 면 통계·이력에 남기지 않는 조용한 호출(온보딩 자동 계산 등)로 보낸다.
   Future<Result<AnnualLeave, NetworkError>> execute({
     required CalculationType calculationType,
     required DateTime hireDate,
@@ -19,6 +20,7 @@ class CalculateAnnualLeaveUseCase {
     String? fiscalYear,
     List<NonWorkingPeriod>? nonWorkingPeriods,
     List<DateTime>? companyHolidays,
+    bool skipLog = false,
   }) async {
     // 비즈니스 검증 로직
     if (referenceDate.isBefore(hireDate)) {
@@ -38,6 +40,7 @@ class CalculateAnnualLeaveUseCase {
       fiscalYear: fiscalYear,
       nonWorkingPeriods: nonWorkingPeriods ?? [],
       companyHolidays: companyHolidays ?? [],
+      skipLog: skipLog,
     );
   }
 }

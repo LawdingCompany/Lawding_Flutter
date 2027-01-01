@@ -21,6 +21,7 @@ class AnnualLeaveRepositoryImpl implements AnnualLeaveRepository {
     String? fiscalYear,
     required List<NonWorkingPeriod> nonWorkingPeriods,
     required List<DateTime> companyHolidays,
+    bool skipLog = false,
   }) async {
     try {
       // Domain → Data 변환
@@ -32,7 +33,7 @@ class AnnualLeaveRepositoryImpl implements AnnualLeaveRepository {
         companyHolidays: companyHolidays,
       );
 
-      final request = CalculatorApi.calculate(params);
+      final request = CalculatorApi.calculate(params, skipLog: skipLog);
       final response = await _client.request(request);
       final calculatorResponse = CalculatorResponse.fromJson(
         response.data as Map<String, dynamic>,

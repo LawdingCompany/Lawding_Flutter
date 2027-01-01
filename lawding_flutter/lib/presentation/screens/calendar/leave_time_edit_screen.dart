@@ -10,6 +10,7 @@ import '../../core/design_system.dart';
 import '../../providers/providers.dart';
 import '../../widgets/common/custom_app_bar.dart';
 import '../../widgets/common/toast_message.dart';
+import '../calculator/calculator_screen.dart';
 
 class LeaveTimeEditScreen extends ConsumerStatefulWidget {
   const LeaveTimeEditScreen({super.key});
@@ -90,7 +91,7 @@ class _LeaveTimeEditScreenState extends ConsumerState<LeaveTimeEditScreen> {
 
   bool get _canSubmit {
     if (_isLoading || _isSubmitting) return false;
-    return (_editedDays ?? _userMe?.leaveBalance.remainingLeaveDays) != null;
+    return (_editedDays ?? _userMe?.leaveBalance?.remainingLeaveDays) != null;
   }
 
   @override
@@ -184,7 +185,7 @@ class _LeaveTimeEditScreenState extends ConsumerState<LeaveTimeEditScreen> {
 
   Widget _buildDaysDisplay() {
     if (_isLoading) return const CircularProgressIndicator();
-    final days = _editedDays ?? _userMe?.leaveBalance.remainingLeaveDays;
+    final days = _editedDays ?? _userMe?.leaveBalance?.remainingLeaveDays;
     return Text(
       days != null ? '${days.toStringAsFixed(3)}일' : '--',
       style: pretendard(weight: 700, size: 40, color: AppColors.brandColor),
@@ -247,8 +248,10 @@ class _LeaveTimeEditScreenState extends ConsumerState<LeaveTimeEditScreen> {
       onTap: () {
         AnalyticsService().logLeaveTimeEditCalculatorTapped();
         Navigator.of(context).pop();
-        // pop 이후 탭 전환: Android에서 setState와 pop 동시 처리 시 탭 전환이 소실되는 문제 방지
-        ref.read(activeTabIndexProvider.notifier).state = 1;
+        // 3탭 셸에서는 계산기가 탭이 아니라 화면이다 — pop 이후 계산기 화면을 연다
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CalculatorScreen()),
+        );
       },
       child: Container(
         height: 32,
