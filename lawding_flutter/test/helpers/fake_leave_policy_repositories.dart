@@ -59,6 +59,7 @@ UserMe makeUserMe({
 
 class FakeUserRepository implements UserRepository {
   Result<UserMe, NetworkError> me = Success(makeUserMe());
+  String? lastNickname;
 
   @override
   Future<Result<UserMe, NetworkError>> getMe({
@@ -66,9 +67,16 @@ class FakeUserRepository implements UserRepository {
   }) async => me;
 
   @override
-  Future<Result<void, NetworkError>> updateProfile({
+  Future<Result<UserProfile?, NetworkError>> updateProfile({
     required String nickname,
-  }) async => const Success(null);
+  }) async {
+    lastNickname = nickname;
+    final current = me;
+    if (current is Success<UserMe, NetworkError>) {
+      return Success(current.value.user.copyWith(nickname: nickname));
+    }
+    return const Success(null);
+  }
 
   @override
   Future<Result<void, NetworkError>> deleteAccount() async =>

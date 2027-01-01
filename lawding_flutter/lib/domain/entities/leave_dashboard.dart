@@ -45,6 +45,31 @@ class LeaveBalanceGroup {
 
   /// 화면에 카드를 그릴 대상인지 — 발생분이 있는 구분만 내려온다
   bool get hasAccruals => accruals.isNotEmpty;
+
+  LeaveBalanceGroup copyWith({
+    String? periodStartDate,
+    String? periodEndDate,
+    String? expiringDate,
+    bool clearExpiringDate = false,
+    int? expiringLeaveMinutes,
+    int? remainingLeaveMinutes,
+    List<LeaveAccrualItem>? accruals,
+  }) {
+    return LeaveBalanceGroup(
+      leaveType: leaveType,
+      periodStartDate: periodStartDate ?? this.periodStartDate,
+      periodEndDate: periodEndDate ?? this.periodEndDate,
+      totalLeaveMinutes: totalLeaveMinutes,
+      usedLeaveMinutes: usedLeaveMinutes,
+      remainingLeaveMinutes:
+          remainingLeaveMinutes ?? this.remainingLeaveMinutes,
+      expiringLeaveMinutes: expiringLeaveMinutes ?? this.expiringLeaveMinutes,
+      expiringDate:
+          clearExpiringDate ? null : (expiringDate ?? this.expiringDate),
+      nextAccrualDate: nextAccrualDate,
+      accruals: accruals ?? this.accruals,
+    );
+  }
 }
 
 class LeaveDashboard {
@@ -91,4 +116,35 @@ class LeaveDashboard {
     this.useFiscalYearMonthlyExpiry = false,
     this.leaveSetupRequired = false,
   });
+
+  LeaveDashboard copyWith({
+    int? remainingLeaveMinutes,
+    double? avgDailyWorkHours,
+    int? totalLeaveMinutes,
+    int? expiringLeaveMinutes,
+    String? expiringLeaveDate,
+    bool clearExpiringLeaveDate = false,
+    List<LeaveBalanceGroup>? leaveGroups,
+    bool? useFiscalYearMonthlyExpiry,
+  }) {
+    return LeaveDashboard(
+      remainingLeaveMinutes: remainingLeaveMinutes ?? this.remainingLeaveMinutes,
+      avgDailyWorkHours: avgDailyWorkHours ?? this.avgDailyWorkHours,
+      totalLeaveMinutes: totalLeaveMinutes ?? this.totalLeaveMinutes,
+      nextLeaveAccrualDate: nextLeaveAccrualDate,
+      expiringLeaveMinutes: expiringLeaveMinutes ?? this.expiringLeaveMinutes,
+      leavePeriodStartDate: leavePeriodStartDate,
+      leavePeriodEndDate: leavePeriodEndDate,
+      recentLeaveUsages: recentLeaveUsages,
+      leaveAccrualBasis: leaveAccrualBasis,
+      fiscalYearBaseMonth: fiscalYearBaseMonth,
+      expiringLeaveDate: clearExpiringLeaveDate
+          ? null
+          : (expiringLeaveDate ?? this.expiringLeaveDate),
+      leaveGroups: leaveGroups ?? this.leaveGroups,
+      useFiscalYearMonthlyExpiry:
+          useFiscalYearMonthlyExpiry ?? this.useFiscalYearMonthlyExpiry,
+      leaveSetupRequired: leaveSetupRequired,
+    );
+  }
 }

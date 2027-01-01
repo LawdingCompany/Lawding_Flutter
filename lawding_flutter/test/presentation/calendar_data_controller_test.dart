@@ -200,9 +200,17 @@ class _UserRepo implements UserRepository {
   }
 
   @override
-  Future<Result<void, NetworkError>> updateProfile({
+  Future<Result<UserProfile?, NetworkError>> updateProfile({
     required String nickname,
-  }) async => const Success(null);
+  }) async => Success(UserProfile(
+    id: userId,
+    username: 'u$userId',
+    email: 'e@test.com',
+    provider: 'kakao',
+    nickname: nickname,
+    onboardingCompleted: true,
+    deleted: false,
+  ));
 
   @override
   Future<Result<void, NetworkError>> deleteAccount() async =>

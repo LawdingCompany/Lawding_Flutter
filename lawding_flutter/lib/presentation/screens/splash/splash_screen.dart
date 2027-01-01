@@ -16,11 +16,9 @@ import '../../widgets/force_update_dialog.dart';
 import '../../widgets/leave_usage_type_prompt.dart';
 import '../auth/login_screen.dart';
 import '../calendar/calendar_tutorial_screen.dart';
+import '../calendar_home/calendar_home_tabs.dart';
 import '../calendar_home/calendar_view.dart';
-import '../calculator/calculator_screen.dart';
-import '../dashboard/dashboard_screen.dart';
 import '../onboarding/onboarding_wizard.dart';
-import '../setting/setting_screen.dart';
 import '../shell/web_calendar_shell.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -154,23 +152,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Widget _buildMainTabs() {
-    // D1 확정: 웹과 동일한 3탭(캘린더·대시보드·설정) + 상단 피드백·사전·계산기 셸
-    return WebCalendarShell(
-      calendarTab: _CalendarTabScreen(key: _calendarScreenKey),
-      dashboardTab: DashboardScreen(
-        onAuthRequired: () =>
-            _calendarScreenKey.currentState?.showTutorialIfNeeded(),
-        onOpenCalculator: _openCalculator,
-        onOpenCalendar: () => ref.read(activeTabIndexProvider.notifier).state =
-            WebShellTab.calendar.tabIndex,
-      ),
-      settingsTab: const SettingScreen(),
-    );
-  }
-
-  void _openCalculator() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const CalculatorScreen()),
+    // D1 확정: 웹과 동일한 3탭(캘린더·대시보드·설정) + 상단 피드백·사전·계산기 셸.
+    // 웹 CalendarHome 처럼 3탭 + 도래 확인/재설정 모달 오케스트레이션을 CalendarHomeTabs 가 맡는다.
+    return CalendarHomeTabs(
+      calendarTabBuilder: (context, onGoDashboard, onOpenLeaveReset) =>
+          _CalendarTabScreen(
+            key: _calendarScreenKey,
+            onGoDashboard: onGoDashboard,
+            onOpenLeaveReset: onOpenLeaveReset,
+          ),
+      onLoggedOut: () =>
+          _calendarScreenKey.currentState?.showTutorialIfNeeded(),
     );
   }
 
@@ -192,7 +184,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
 // 캘린더 탭 진입 시 로그인 여부를 확인하고 적절한 화면을 표시하는 래퍼
 class _CalendarTabScreen extends ConsumerStatefulWidget {
-  const _CalendarTabScreen({super.key});
+  final VoidCallback? onGoDashboard;
+  final VoidCallback? onOpenLeaveReset;
+
+  const _CalendarTabScreen({super.key, this.onGoDashboard, this.onOpenLeaveReset});
 
   @override
   ConsumerState<_CalendarTabScreen> createState() => _CalendarTabScreenState();
@@ -417,12 +412,13 @@ class _CalendarTabScreenState extends ConsumerState<_CalendarTabScreen> {
     final isLoggedIn = ref.watch(calendarAuthStateProvider);
     if (isLoggedIn) {
       return CalendarView(
-        onGoDashboard: () =>
-            ref.read(activeTabIndexProvider.notifier).state =
+        onGoDashboard:
+            widget.onGoDashboard ??
+            () => ref.read(activeTabIndexProvider.notifier).state =
                 WebShellTab.dashboard.tabIndex,
-        // Phase 4 에서 연차일수 재설정 모달을 연결한다 — 지금은 대시보드 탭으로 이동
-        onOpenLeaveReset: () =>
-            ref.read(activeTabIndexProvider.notifier).state =
+        onOpenLeaveReset:
+            widget.onOpenLeaveReset ??
+            () => ref.read(activeTabIndexProvider.notifier).state =
                 WebShellTab.dashboard.tabIndex,
       );
     }

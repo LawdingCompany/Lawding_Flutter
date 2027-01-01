@@ -28,6 +28,32 @@ class LeavePolicy {
     this.useFiscalYearMonthlyExpiry = false,
   });
 
+  LeavePolicy copyWith({
+    String? acceptedAt,
+    int? leaveAccrualBasis,
+    String? hireDate,
+    int? fiscalYearBaseMonth,
+    int? companySize,
+    Map<String, WorkTimeSlot>? workPattern,
+    Map<String, WorkTimeSlot>? breakTimePattern,
+    LeaveUsageType? leaveUsageType,
+    bool? useFiscalYearMonthlyExpiry,
+  }) {
+    return LeavePolicy(
+      userId: userId,
+      acceptedAt: acceptedAt ?? this.acceptedAt,
+      leaveAccrualBasis: leaveAccrualBasis ?? this.leaveAccrualBasis,
+      hireDate: hireDate ?? this.hireDate,
+      fiscalYearBaseMonth: fiscalYearBaseMonth ?? this.fiscalYearBaseMonth,
+      companySize: companySize ?? this.companySize,
+      workPattern: workPattern ?? this.workPattern,
+      breakTimePattern: breakTimePattern ?? this.breakTimePattern,
+      leaveUsageType: leaveUsageType ?? this.leaveUsageType,
+      useFiscalYearMonthlyExpiry:
+          useFiscalYearMonthlyExpiry ?? this.useFiscalYearMonthlyExpiry,
+    );
+  }
+
   /// 하루 평균 순 근무시간(분): (근무시간 - 휴게시간) 평균
   int get dailyWorkMinutes {
     if (workPattern.isEmpty) return 480; // fallback 8시간

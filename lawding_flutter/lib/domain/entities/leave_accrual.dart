@@ -81,6 +81,24 @@ class LeaveAccrualItem {
 
   /// 실제 적용 만료일(없으면 기간 종료일)
   String get appliedEndDate => effectiveEndDate ?? endDate;
+
+  LeaveAccrualItem copyWith({String? effectiveEndDate}) {
+    return LeaveAccrualItem(
+      accrualId: accrualId,
+      leaveType: leaveType,
+      grantType: grantType,
+      sourceKey: sourceKey,
+      startDate: startDate,
+      endDate: endDate,
+      effectiveEndDate: effectiveEndDate ?? this.effectiveEndDate,
+      fiscalYearEndDate: fiscalYearEndDate,
+      serviceYears: serviceYears,
+      totalLeaveMinutes: totalLeaveMinutes,
+      usedLeaveMinutes: usedLeaveMinutes,
+      deductedLeaveMinutes: deductedLeaveMinutes,
+      remainingLeaveMinutes: remainingLeaveMinutes,
+    );
+  }
 }
 
 /// `GET /v1/users/leave-yearly-balance/accruals` 응답
@@ -156,4 +174,16 @@ class PendingAccrualList {
   });
 
   bool get isEmpty => pendingAccruals.isEmpty;
+
+  PendingAccrualList copyWith({
+    double? avgDailyWorkHours,
+    int? pendingCount,
+    List<PendingAccrualItem>? pendingAccruals,
+  }) {
+    return PendingAccrualList(
+      avgDailyWorkHours: avgDailyWorkHours ?? this.avgDailyWorkHours,
+      pendingCount: pendingCount ?? this.pendingCount,
+      pendingAccruals: pendingAccruals ?? this.pendingAccruals,
+    );
+  }
 }

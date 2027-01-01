@@ -15,6 +15,7 @@ import '../../../infrastructure/services/analytics_service.dart';
 import '../../../shared/theme/web_tokens.dart';
 import '../../providers/calendar_data_controller.dart';
 import '../../providers/providers.dart';
+import '../dashboard_home/widgets/pending_accrual_banner.dart';
 import 'event_modal.dart';
 import 'widgets/calendar_grid_card.dart';
 import 'widgets/day_events_modal.dart';
@@ -410,7 +411,9 @@ class _CalendarViewState extends ConsumerState<CalendarView> {
                 if (leaveSetupRequired) ...[
                   _LeaveSetupBanner(onOpenLeaveReset: widget.onOpenLeaveReset),
                   const SizedBox(height: 12),
-                ],
+                ] else
+                  // 미확인 연차 상단 앰버 배너 — 미입력 안내가 우선이라 그 상태에서는 숨긴다
+                  const PendingAccrualBanner(),
                 if (isWide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

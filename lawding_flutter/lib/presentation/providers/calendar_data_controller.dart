@@ -8,7 +8,9 @@ import '../../domain/entities/calendar_event.dart';
 import '../../domain/entities/holiday.dart';
 import '../../domain/entities/leave_accrual.dart';
 import '../../domain/entities/leave_dashboard.dart';
+import '../../domain/entities/leave_policy.dart';
 import '../../domain/entities/user_me.dart';
+import '../../domain/entities/user_profile.dart';
 import 'providers.dart';
 
 /// 월별 일정 캐시 키 — 웹 `eventsMonthKey(year, month)` 와 동일한 `"YYYY-M"` 형식
@@ -203,6 +205,38 @@ class CalendarDataController extends Notifier<CalendarDataState> {
 
   /// 이미 받아 둔 내 정보를 캐시에 바로 반영한다(게이트·스플래시가 받은 응답).
   void applyMe(UserMe me) => _applyMeInternal(me);
+
+  /// 닉네임 PATCH 응답(UserResponse)으로 내 정보의 user 만 국소 교체 — `/users/me` 재호출 없음
+  void applyUser(UserProfile user) {
+    final me = state.me;
+    if (me == null) return;
+    _set(
+      state.copyWith(
+        me: UserMe(
+          user: user,
+          leavePolicy: me.leavePolicy,
+          leaveBalance: me.leaveBalance,
+          leaveSetupRequired: me.leaveSetupRequired,
+        ),
+      ),
+    );
+  }
+
+  /// 연차 사용 단위만 바꾼 PUT 응답(정책)으로 정책만 국소 교체 — 전체 무효화·재조회 없음
+  void applyPolicy(LeavePolicy policy) {
+    final me = state.me;
+    if (me == null) return;
+    _set(
+      state.copyWith(
+        me: UserMe(
+          user: me.user,
+          leavePolicy: policy,
+          leaveBalance: me.leaveBalance,
+          leaveSetupRequired: me.leaveSetupRequired,
+        ),
+      ),
+    );
+  }
 
   void _applyMeInternal(UserMe me) {
     final nextId = me.user.id;

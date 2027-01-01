@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../entities/leave_policy.dart';
 import '../entities/leave_policy_request.dart';
 import '../entities/leave_usage_type.dart';
 import 'calendar_formatters.dart';
@@ -109,7 +110,51 @@ PolicyFormState defaultPolicyForm() {
   );
 }
 
-/// 켜진 요일만 "HH:mm:00" 문자열로 → 요청 workPattern
+/// 저장된 연차 정책 → 편집 폼 (웹 `policyToForm`)
+PolicyFormState policyToForm(LeavePolicy policy) {
+  final days = <String, DayForm>{};
+  for (final key in dayKeys) {
+    final wt = policy.workPattern[key];
+    if (wt != null) {
+      days[key] = DayForm(
+        enabled: true,
+        start: parseHHMM(wt.start, fallback: const TimeValue(9, 0)),
+        end: parseHHMM(wt.end, fallback: const TimeValue(18, 0)),
+      );
+    } else {
+      days[key] = const DayForm(
+        enabled: false,
+        start: TimeValue(9, 0),
+        end: TimeValue(18, 0),
+      );
+    }
+  }
+  // 휴게 패턴: 첫 번째로 값이 있는 요일 값을 대표로 쓴다.
+  WorkTimeSlot? breakEntry;
+  for (final key in dayKeys) {
+    final slot = policy.breakTimePattern[key];
+    if (slot != null) {
+      breakEntry = slot;
+      break;
+    }
+  }
+  return PolicyFormState(
+    hireDate: parseYmd(policy.hireDate),
+    basis: policy.leaveAccrualBasis == 2 ? 2 : 1,
+    fiscalMonth: policy.fiscalYearBaseMonth ?? 1,
+    days: days,
+    breakEnabled: breakEntry != null,
+    breakStart: parseHHMM(
+      breakEntry?.start,
+      fallback: const TimeValue(12, 0),
+    ),
+    breakEnd: parseHHMM(breakEntry?.end, fallback: const TimeValue(13, 0)),
+    companySize: policy.companySize > 0 ? policy.companySize : null,
+    usageType: policy.leaveUsageType ?? LeaveUsageType.hourly,
+  );
+}
+
+/// 켜진 월요일만 "HH:mm:00" 문자열로 → 요청 workPattern
 Map<String, WorkTimeSlot> formToWorkPattern(Map<String, DayForm> days) {
   final pattern = <String, WorkTimeSlot>{};
   for (final key in dayKeys) {

@@ -1,5 +1,6 @@
 import '../../domain/core/result.dart';
 import '../../domain/entities/user_me.dart';
+import '../../domain/entities/user_profile.dart';
 import '../../domain/repositories/user_repository.dart';
 import '../network/api_endpoints.dart';
 import '../network/api_request.dart';
@@ -37,7 +38,7 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<Result<void, NetworkError>> updateProfile({
+  Future<Result<UserProfile?, NetworkError>> updateProfile({
     required String nickname,
   }) async {
     try {
@@ -46,7 +47,25 @@ class UserRepositoryImpl implements UserRepository {
         path: ApiEndpoints.userProfile,
         body: {'nickname': nickname},
       );
-      await _client.request(request);
+      final response = await _client.request(request);
+      final body = response.data;
+      if (body is Map<String, dynamic>) {
+        final data = body['data'];
+        if (data is Map<String, dynamic>) {
+          return Success(
+            UserProfile(
+              id: (data['id'] as num?)?.toInt() ?? 0,
+              username: data['username'] as String? ?? '',
+              email: data['email'] as String? ?? '',
+              provider: data['provider'] as String? ?? '',
+              nickname: data['nickname'] as String? ?? nickname,
+              onboardingCompleted:
+                  data['onboardingCompleted'] as bool? ?? true,
+              deleted: data['deleted'] as bool? ?? false,
+            ),
+          );
+        }
+      }
       return const Success(null);
     } on NetworkError catch (error) {
       return Failure(error);
